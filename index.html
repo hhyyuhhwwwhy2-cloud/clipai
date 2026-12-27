@@ -61,6 +61,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700}
 
 <section aria-live="polite"><p id="stage"></p><progress id="bar" max="100" value="0" hidden></progress><p id="time"></p></section>
 <div id="clips"></div>
+<div id="float" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));background:#141414;border:2px solid #22d3ff;border-radius:12px;padding:14px;text-align:center;font-weight:800;font-size:1.2rem;z-index:20"></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
 <script>
@@ -103,7 +104,8 @@ $('file').onchange=e=>{const f=e.target.files[0];if(!f||busy)return;file=f;used=
  v.onerror=()=>{$('info').textContent='Este navegador não consegue abrir esse formato. Converta para MP4 (H.264) e tente de novo.'}};
 
 const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
-function status(t,p){$('stage').textContent=p==null?t:Math.floor(p)+'% · '+t;$('bar').hidden=p==null;if(p!=null)$('bar').value=p}
+function status(t,p){$('stage').textContent=p==null?t:Math.floor(p)+'% · '+t;$('bar').hidden=p==null;if(p!=null)$('bar').value=p;
+ const f=$('float');f.textContent=$('stage').textContent;f.hidden=p>=100||t==='Falhou'}
 
 // Perfil local
 function greet(n){$('hi').textContent=n?'Perfil de '+n:'Meu perfil (sem conta)'}
@@ -197,7 +199,7 @@ async function clipAudio(cl){
  try{if(fullOf!==file){const c=new OfflineAudioContext(1,1,16000),b=await c.decodeAudioData(await file.arrayBuffer());full=b.getChannelData(0);fullOf=file}
   return full.slice(Math.floor(cl.s*16000),Math.ceil(cl.e*16000))}catch(e){return null}}
 async function listen(cl,out){
- out.textContent='Preparando o áudio.';
+ out.textContent='Preparando o áudio.';status('Preparando o áudio',0);
  let pcm=await clipAudio(cl);
  if(!pcm){
  out.textContent='Ouvindo o clipe. Deixe a tela aberta.';
@@ -209,7 +211,7 @@ async function listen(cl,out){
  v.pause();r.stop();await stopped;
  const c=new AudioContext({sampleRate:16000});pcm=(await c.decodeAudioData(await new Blob(parts).arrayBuffer())).getChannelData(0);c.close();
  }
- out.textContent='Escrevendo a legenda. Na primeira vez baixa o modelo e demora.';
+ out.textContent='Escrevendo a legenda. Na primeira vez baixa o modelo e demora.';status('Escrevendo a legenda, aguarde...');
  const res=await (await model())(pcm,{return_timestamps:'word',chunk_length_s:30,stride_length_s:5,language:'portuguese',task:'transcribe'});
  return res.chunks.filter(x=>x.text.trim()).map(x=>({t:x.text.trim(),a:x.timestamp[0],b:x.timestamp[1]??x.timestamp[0]+.5}))}
 
@@ -239,12 +241,12 @@ async function render(cl,text,out,i){
   const done=new Promise((res,rej)=>{rec.onstop=res;rec.onerror=rej});
   await v.play();rec.start(1000);
   const draw=()=>{
-   const p=Math.min(1,(v.currentTime-cl.s)/len),z=1+.06*(Math.floor(p*len/5)%2),w=sw/z,h=sh/z;
+   const p=Math.min(1,(v.currentTime-cl.s)/len),z=1,w=sw/z,h=sh/z;
    g.drawImage(v,(vw-w)/2,(vh-h)/2,w,h,0,0,cv.width,cv.height);
    if(words.length){if(!times)caption(g,cv,words,p);
     else{const t=v.currentTime-cl.s;let n=-1;while(n+1<times.length&&times[n+1].a<=t)n++;
      if(n>=0&&t<times[n].b+1)caption(g,cv,words,(n+.5)/words.length)}}
-   status('Renderizando. Deixe esta tela aberta.',p*99);$('time').textContent='Decorrido '+clock(p*len)+' · restam cerca de '+clock((1-p)*len);
+   status('Gravando o clipe',p*99);$('time').textContent='Decorrido '+clock(p*len)+' · restam cerca de '+clock((1-p)*len);
    if(p>=1||v.ended){v.pause();rec.stop()}else raf=requestAnimationFrame(draw)};
   draw();await done;
   const blob=new Blob(parts,{type}),ext=type.includes('mp4')?'mp4':'webm',name='clip-'+(i+1)+'.'+ext;
@@ -254,7 +256,7 @@ async function render(cl,text,out,i){
   b.onclick=async()=>{if(!dl){const l=document.createElement('a');l.href=pv.src;l.download=name;l.click();return}
    try{await dl.save({filename:name,data:blob})}catch(e){msg.textContent='Não foi salvo: '+(e.message||'download recusado')}};
   out.textContent='';out.append(pv,b,msg);status('Clipe pronto!',100);$('time').textContent=''
- }catch(e){if(rec&&rec.state!=='inactive')rec.stop();cancelAnimationFrame(raf);v.pause();out.textContent='A exportação falhou: '+(e.message||'erro do navegador')+'. Tente um vídeo MP4.';status('Falhou',null)}
+ }catch(e){if(rec&&rec.state!=='inactive')rec.stop();cancelAnimationFrame(raf);v.pause();status('Falhou',null);out.textContent='A exportação falhou: '+(e.message||'erro do navegador')+'. Tente um vídeo MP4.';status('Falhou',null)}
  if(node){node.disconnect();node.connect(ac.destination)}
  busy=false;$('go').disabled=false}
 </script></body></html>
