@@ -40,7 +40,7 @@ article{flex:0 0 min(82%,320px);scroll-snap-align:start;border-radius:8px;backgr
 article>canvas{width:100%;height:170px;object-fit:cover;margin:0 0 8px;border-radius:4px}
 details{margin-top:14px}summary{cursor:pointer;font-weight:700}
 </style></head><body><main>
-<nav><h1>CLIP AI PRO</h1></nav>
+<nav><h1>CLIP AI PRO <small style="font-size:.8rem;color:#fff">versão 5</small></h1></nav>
 <header class="hero"><strong>Sua live vira clipe.</strong><p>Escolha o vídeo e receba os trechos mais intensos. Ele fica no seu aparelho.</p><button onclick="document.getElementById('file').click()">▶ Escolher vídeo</button></header>
 
 <details><summary id="hi">Meu perfil (sem conta)</summary><p>Fica salvo só neste aparelho: nome, duração e formato preferidos.</p><input id="nome" maxlength="30" placeholder="Seu nome ou apelido"><div class="row" style="margin-top:8px"><button id="save">Salvar perfil</button><button id="wipe">Apagar perfil</button></div><p id="pmsg"></p></details>
@@ -57,6 +57,7 @@ details{margin-top:14px}summary{cursor:pointer;font-weight:700}
 <h2>Estilo da legenda</h2><div class="row" id="cap"></div><canvas id="demo" width="360" height="200"></canvas><p>Amostra do estilo. A legenda é escrita sozinha ao exportar.</p>
 <h2>Qualidade</h2><div class="row" id="q"></div>
 <h2>Quadros por segundo</h2><div class="row" id="fps"></div>
+<h2>Imagem</h2><div class="row" id="fit"></div>
 <button class="go" id="go" disabled>Gerar clipes</button>
 
 <section aria-live="polite"><p id="stage"></p><progress id="bar" max="100" value="0" hidden></progress><p id="time"></p></section>
@@ -97,6 +98,9 @@ chips('q',[['1080p',1920],['720p (mais leve)',1280]],0,x=>maxSide=x);
 
 let rate=60;
 chips('fps',[['60 fps',60],['30 fps (mais leve)',30]],0,x=>rate=x);
+
+let whole=true;
+chips('fit',[['Inteira, sem zoom',true],['Preencher a tela (corta os lados)',false]],0,x=>whole=x);
 
 $('file').onchange=e=>{const f=e.target.files[0];if(!f||busy)return;file=f;used=[];cache=null;full=fullOf=null;if(capStyle!=='off')model().catch(()=>{});$('clips').textContent='';$('go').disabled=true;
  v.src=URL.createObjectURL(f);v.hidden=false;
@@ -229,6 +233,7 @@ async function render(cl,text,out,i){
   let sw=Math.min(vw,vh*ar),sh=sw/ar;
   const k=Math.min(1,maxSide/Math.max(sw,sh)),cv=document.createElement('canvas');
   cv.width=Math.round(sw*k/2)*2;cv.height=Math.round(sh*k/2)*2;
+  if(whole){const L=Math.min(maxSide,Math.max(vw,vh));cv.width=Math.round((ar>=1?L:L*ar)/2)*2;cv.height=Math.round((ar>=1?L/ar:L)/2)*2}
   const g=cv.getContext('2d');out.textContent='';out.append(cv);
   await new Promise(r=>{v.onseeked=r;v.currentTime=cl.s});v.onseeked=null;
   node.disconnect();node.connect(dest);
@@ -242,7 +247,8 @@ async function render(cl,text,out,i){
   await v.play();rec.start(1000);
   const draw=()=>{
    const p=Math.min(1,(v.currentTime-cl.s)/len),z=1,w=sw/z,h=sh/z;
-   g.drawImage(v,(vw-w)/2,(vh-h)/2,w,h,0,0,cv.width,cv.height);
+   if(whole){const m=Math.min(cv.width/vw,cv.height/vh);g.fillStyle='#000';g.fillRect(0,0,cv.width,cv.height);g.drawImage(v,(cv.width-vw*m)/2,(cv.height-vh*m)/2,vw*m,vh*m)}
+   else g.drawImage(v,(vw-w)/2,(vh-h)/2,w,h,0,0,cv.width,cv.height);
    if(words.length){if(!times)caption(g,cv,words,p);
     else{const t=v.currentTime-cl.s;let n=-1;while(n+1<times.length&&times[n+1].a<=t)n++;
      if(n>=0&&t<times[n].b+1)caption(g,cv,words,(n+.5)/words.length)}}
