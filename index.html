@@ -68,7 +68,7 @@ const v=$('src');
 (async()=>{try{dl=await window.claude?.use('downloads')}catch(e){}})();
 
 function chips(id,list,def,set){list.forEach(([t,val],i)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',i===def);b.onclick=()=>{[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));set(val)};$(id).append(b)})}
-chips('dur',[['15 s',15],['30 s',30],['1 min',60],['2 min',120],['3 min',180]],2,x=>{dur=x;$('custom').value=''});
+chips('dur',[['15 s',15],['30 s',30],['1 min',60],['2 min',120],['3 min',180],['5 min',300]],2,x=>{dur=x;$('custom').value=''});
 chips('fmt',[['Vertical 9:16',[9,16]],['Horizontal 16:9',[16,9]],['Quadrado 1:1',[1,1]]],0,x=>fmt=x);
 
 let capStyle='viral';
@@ -89,7 +89,7 @@ function caption(g,cv,words,p){
   g.fillStyle=on&&capStyle==='viral'?'#ffe600':on&&capStyle==='neon'?'#22d3ff':'#fff';
   g.strokeText(t,x,y);g.fillText(t,x,y);x+=m+sp})}
 
-$('file').onchange=e=>{const f=e.target.files[0];if(!f||busy)return;file=f;used=[];cache=null;$('clips').textContent='';$('go').disabled=true;
+$('file').onchange=e=>{const f=e.target.files[0];if(!f||busy)return;file=f;used=[];cache=null;full=fullOf=null;if(capStyle!=='off')model().catch(()=>{});$('clips').textContent='';$('go').disabled=true;
  v.src=URL.createObjectURL(f);v.hidden=false;
  v.onloadedmetadata=()=>{$('info').textContent=f.name+' · '+clock(v.duration);$('go').disabled=false};
  v.onerror=()=>{$('info').textContent='Este navegador não consegue abrir esse formato. Converta para MP4 (H.264) e tente de novo.'}};
@@ -151,7 +151,7 @@ function pick(e,len){
  const c=[];for(let s=0;s+len<=total;s++){let m=0;for(let i=s;i<s+len;i++)m+=Math.max(0,(e[i]||0)-1.6*avg);c.push({s,m:m/len})}
  c.sort((a,b)=>b.m-a.m);const got=[];
  const free=c.filter(x=>used.every(u=>Math.abs(u-x.s)>=len));if(!free.length)used=[];
- for(const x of free.length?free:c){if(got.length===8)break;if(got.every(g=>Math.abs(g.s-x.s)>=len))got.push(x)}
+ for(const x of free.length?free:c){if(got.length===12)break;if(got.every(g=>Math.abs(g.s-x.s)>=len))got.push(x)}
  used.push(...got.map(g=>g.s));
  // ajusta o início para a pausa mais próxima
  return got.map(g=>{let s=g.s;for(let i=Math.max(0,g.s-2);i<=g.s+2&&i+len<=total;i++)if((e[i]??1)<(e[s]??1))s=i;return{s,e:s+len}})}
@@ -181,8 +181,17 @@ function card(cl,i){
  exp.onclick=()=>render(cl,a.querySelector('textarea').value.trim(),out,i);
  $('clips').append(a)}
 
-let asr;
+let asr,full,fullOf;
+function model(){return asr||(asr=import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1').then(m=>m.pipeline('automatic-speech-recognition','onnx-community/whisper-tiny_timestamped',{dtype:'q8'})).catch(e=>{asr=null;throw e}))}
+// Áudio do clipe: em arquivo pequeno lê direto, sem tocar o trecho
+async function clipAudio(cl){
+ if(file.size>200e6||v.duration>1200)return null;
+ try{if(fullOf!==file){const c=new OfflineAudioContext(1,1,16000),b=await c.decodeAudioData(await file.arrayBuffer());full=b.getChannelData(0);fullOf=file}
+  return full.slice(Math.floor(cl.s*16000),Math.ceil(cl.e*16000))}catch(e){return null}}
 async function listen(cl,out){
+ out.textContent='Preparando o áudio.';
+ let pcm=await clipAudio(cl);
+ if(!pcm){
  out.textContent='Ouvindo o clipe. Deixe a tela aberta.';
  await new Promise(r=>{v.onseeked=r;v.currentTime=cl.s});v.onseeked=null;
  node.disconnect();node.connect(dest);
@@ -190,11 +199,10 @@ async function listen(cl,out){
  const stopped=new Promise(ok=>r.onstop=ok);await v.play();r.start();
  await new Promise(ok=>{const t=setInterval(()=>{if(v.currentTime>=cl.e||v.ended){clearInterval(t);ok()}},100)});
  v.pause();r.stop();await stopped;
- const c=new AudioContext({sampleRate:16000}),a=await c.decodeAudioData(await new Blob(parts).arrayBuffer());c.close();
+ const c=new AudioContext({sampleRate:16000});pcm=(await c.decodeAudioData(await new Blob(parts).arrayBuffer())).getChannelData(0);c.close();
+ }
  out.textContent='Escrevendo a legenda. Na primeira vez baixa o modelo e demora.';
- if(!asr){const{pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
-  asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-base_timestamped',{dtype:'q8'})}
- const res=await asr(a.getChannelData(0),{return_timestamps:'word',chunk_length_s:30,stride_length_s:5,language:'portuguese',task:'transcribe'});
+ const res=await (await model())(pcm,{return_timestamps:'word',chunk_length_s:30,stride_length_s:5,language:'portuguese',task:'transcribe'});
  return res.chunks.filter(x=>x.text.trim()).map(x=>({t:x.text.trim(),a:x.timestamp[0],b:x.timestamp[1]??x.timestamp[0]+.5}))}
 
 async function render(cl,text,out,i){
