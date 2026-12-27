@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8">
+<title>CLIP AI PRO</title>
+<link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png"><meta name="theme-color" content="#000000">
+<meta name="claude:search" content="Editor de clipes no navegador. Escolha um vídeo, a duração e o formato; o app encontra os trechos de áudio mais intensos, corta, reenquadra, aplica legendas digitadas e exporta. Visual escuro com azul neon e roxo.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#08090f;--card:#151824;--tx:#eef0ff;--mu:#9aa0bd;--a:#22d3ff;--b:#9b5cff;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.45 system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:20px 16px 40px}
+h1{font-size:2rem;margin:0;font-style:italic;letter-spacing:-.03em}h2{font-size:1.05rem;margin:26px 0 8px}
+p{color:var(--mu);margin:6px 0}
+.drop{display:block;border:2px dashed var(--b);border-radius:18px;padding:26px;text-align:center;background:var(--card);cursor:pointer}
+input,textarea{width:100%;background:var(--card);color:var(--tx);border:1px solid #333850;border-radius:10px;padding:12px;font:inherit}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{background:var(--card);color:var(--tx);border:1px solid #333850;border-radius:12px;padding:12px 16px;font:inherit;cursor:pointer}
+button[aria-pressed=true]{border-color:var(--a);box-shadow:0 0 12px #22d3ff66}
+.go{width:100%;margin-top:22px;background:linear-gradient(90deg,var(--a),var(--b));color:#05060a;font-weight:700;border:0}
+button:disabled{opacity:.4;cursor:default}:focus-visible{outline:2px solid var(--a)}
+progress{width:100%;height:12px;accent-color:var(--a)}
+video{width:100%;max-height:60vh;border-radius:14px;background:#000}
+article{background:var(--card);border-radius:16px;padding:12px;margin-top:12px}
+canvas{display:block;max-width:100%;max-height:55vh;margin:10px auto;border-radius:12px}
+:root{--bg:#000}
+main{max-width:1000px;padding-top:0}
+nav{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:#000e;padding:14px 0}
+h1{font-size:1.6rem;font-weight:900;color:var(--a);text-shadow:0 0 14px var(--b)}
+.hero{margin:0 -16px;padding:90px 16px 28px;background:radial-gradient(circle at 80% 15%,#22d3ff88,transparent 45%),radial-gradient(circle at 25% 0,#9b5cffcc,transparent 60%),linear-gradient(#000 0,#160b30 40%,#000)}
+.hero strong{display:block;font-size:clamp(2.2rem,9vw,4rem);line-height:1;font-weight:900;letter-spacing:-.04em;max-width:12ch}
+.hero p{color:#dfe2ff;max-width:36ch}
+.hero button{background:#fff;color:#000;font-weight:800;border-radius:6px;margin-top:8px}
+h2{font-size:1.25rem;font-weight:800}
+.drop{border-width:1px;border-radius:8px}
+#dur,#fmt{flex-wrap:nowrap;overflow-x:auto;padding:4px}
+#dur button,#fmt button{flex:0 0 auto;min-width:110px;min-height:68px;border-radius:6px;font-weight:700}
+button[aria-pressed=true]{background:linear-gradient(135deg,#153e55,#32195c)}
+#clips{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;align-items:flex-start}
+article{flex:0 0 min(82%,320px);scroll-snap-align:start;border-radius:8px;background:#141414}
+article>canvas{width:100%;height:170px;object-fit:cover;margin:0 0 8px;border-radius:4px}
+details{margin-top:14px}summary{cursor:pointer;font-weight:700}
+</style></head><body><main>
+<nav><h1>CLIP AI PRO</h1></nav>
+<header class="hero"><strong>Sua live vira clipe.</strong><p>Escolha o vídeo e receba os trechos mais intensos. Ele fica no seu aparelho.</p><button onclick="document.getElementById('file').click()">▶ Escolher vídeo</button></header>
+
+<details><summary id="hi">Meu perfil (sem conta)</summary><p>Fica salvo só neste aparelho: nome, duração e formato preferidos.</p><input id="nome" maxlength="30" placeholder="Seu nome ou apelido"><div class="row" style="margin-top:8px"><button id="save">Salvar perfil</button><button id="wipe">Apagar perfil</button></div><p id="pmsg"></p></details>
+
+<h2>Vídeo</h2>
+<label class="drop">Toque para escolher um vídeo (MP4, MOV, WebM)<input id="file" type="file" accept="video/*" hidden></label>
+<p id="info">Links do YouTube e TikTok ainda não funcionam: exigem um servidor. Baixe o seu vídeo e envie o arquivo.</p>
+<video id="src" playsinline controls hidden></video>
+
+<h2>Duração do clipe</h2><div class="row" id="dur"></div>
+<input id="custom" type="number" min="5" max="600" placeholder="Outra duração, em segundos" style="margin-top:8px">
+<input id="times" placeholder="Opcional: minutos exatos, ex.: 12:30, 45:10" style="margin-top:8px">
+<h2>Formato</h2><div class="row" id="fmt"></div>
+<h2>Estilo da legenda</h2><div class="row" id="cap"></div><canvas id="demo" width="360" height="200"></canvas><p>Amostra do estilo. A legenda é escrita sozinha ao exportar.</p>
+<button class="go" id="go" disabled>Gerar clipes</button>
+
+<section aria-live="polite"><p id="stage"></p><progress id="bar" max="100" value="0" hidden></progress><p id="time"></p></section>
+<div id="clips"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/mp4box@0.5.2/dist/mp4box.all.min.js"></script>
+<script>
+const $=i=>document.getElementById(i);
+let file,dur=60,fmt=[9,16],busy=false,ac,node,dest,dl=null;
+const v=$('src');
+(async()=>{try{dl=await window.claude?.use('downloads')}catch(e){}})();
+
+function chips(id,list,def,set){list.forEach(([t,val],i)=>{const b=document.createElement('button');b.textContent=t;b.setAttribute('aria-pressed',i===def);b.onclick=()=>{[...$(id).children].forEach(x=>x.setAttribute('aria-pressed',x===b));set(val)};$(id).append(b)})}
+chips('dur',[['15 s',15],['30 s',30],['1 min',60],['2 min',120],['3 min',180]],2,x=>{dur=x;$('custom').value=''});
+chips('fmt',[['Vertical 9:16',[9,16]],['Horizontal 16:9',[16,9]],['Quadrado 1:1',[1,1]]],0,x=>fmt=x);
+
+let capStyle='viral';
+function sample(){const c=$('demo'),g=c.getContext('2d'),bg=g.createLinearGradient(0,0,360,200);bg.addColorStop(0,'#153e55');bg.addColorStop(1,'#32195c');g.fillStyle=bg;g.fillRect(0,0,360,200);if(capStyle!=='off')caption(g,c,['olha','essa','cena'],.4)}
+chips('cap',[['Viral amarelo','viral'],['Neon','neon'],['Caixa roxa','box'],['Simples','plain'],['Sem legenda','off']],0,x=>{capStyle=x;sample()});
+sample();
+
+// Legenda em blocos de 3 palavras, com a palavra da vez destacada
+function caption(g,cv,words,p){
+ const n=Math.min(words.length-1,Math.floor(p*words.length)),first=n-n%3;
+ let w=words.slice(first,first+3);if(capStyle!=='plain')w=w.map(x=>x.toUpperCase());
+ let f=Math.round(cv.width/11);const set=()=>g.font='900 '+f+'px Impact,system-ui';set();
+ const full=g.measureText(w.join(' ')).width;if(full>cv.width*.88){f=Math.floor(f*cv.width*.88/full);set()}
+ let x=(cv.width-g.measureText(w.join(' ')).width)/2;const y=cv.height*.74,sp=g.measureText(' ').width;
+ g.textAlign='left';g.lineJoin='round';g.lineWidth=f/5;g.strokeStyle='#000';
+ w.forEach((t,i)=>{const on=first+i===n&&capStyle!=='plain',m=g.measureText(t).width;
+  if(on&&capStyle==='box'){g.fillStyle='#9b5cff';g.fillRect(x-f*.1,y-f*.95,m+f*.2,f*1.2)}
+  g.fillStyle=on&&capStyle==='viral'?'#ffe600':on&&capStyle==='neon'?'#22d3ff':'#fff';
+  g.strokeText(t,x,y);g.fillText(t,x,y);x+=m+sp})}
+
+$('file').onchange=e=>{const f=e.target.files[0];if(!f||busy)return;file=f;used=[];cache=null;$('clips').textContent='';$('go').disabled=true;
+ v.src=URL.createObjectURL(f);v.hidden=false;
+ v.onloadedmetadata=()=>{$('info').textContent=f.name+' · '+clock(v.duration);$('go').disabled=false};
+ v.onerror=()=>{$('info').textContent='Este navegador não consegue abrir esse formato. Converta para MP4 (H.264) e tente de novo.'}};
+
+const clock=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+function status(t,p){$('stage').textContent=p==null?t:Math.floor(p)+'% · '+t;$('bar').hidden=p==null;if(p!=null)$('bar').value=p}
+
+// Perfil local
+function greet(n){$('hi').textContent=n?'Perfil de '+n:'Meu perfil (sem conta)'}
+function press(id,i){$(id).children[i]?.click()}
+try{const p=JSON.parse(localStorage.getItem('perfil'));if(p){$('nome').value=p.n;greet(p.n);press('dur',p.d);press('fmt',p.f)}}catch(e){}
+const idx=id=>[...$(id).children].findIndex(b=>b.getAttribute('aria-pressed')==='true');
+$('save').onclick=()=>{const n=$('nome').value.trim();try{localStorage.setItem('perfil',JSON.stringify({n,d:idx('dur'),f:idx('fmt')}));greet(n);$('pmsg').textContent='Perfil salvo neste aparelho.'}catch(e){$('pmsg').textContent='Este navegador não permitiu salvar.'}};
+$('wipe').onclick=()=>{try{localStorage.removeItem('perfil')}catch(e){}$('nome').value='';greet('');$('pmsg').textContent='Perfil apagado.'};
+
+// Vídeos longos: lê o MP4/MOV em pedaços de 4 MB
+async function energyLong(){
+ if(!window.MP4Box||!window.AudioDecoder)throw 'sem suporte';
+ const mp4=MP4Box.createFile(),sum=[],num=[],queue=[];let track,fail;
+ const dec=new AudioDecoder({error:e=>fail=e,output:a=>{const d=new Float32Array(a.numberOfFrames);a.copyTo(d,{planeIndex:0,format:'f32-planar'});const s=Math.floor(a.timestamp/1e6);for(let i=0;i<d.length;i+=20){sum[s]=(sum[s]||0)+d[i]*d[i];num[s]=(num[s]||0)+1}a.close()}});
+ mp4.onError=e=>fail=e;
+ mp4.onReady=info=>{track=info.audioTracks[0];if(!track){fail='sem áudio';return}
+  const esds=mp4.getTrackById(track.id).mdia.minf.stbl.stsd.entries[0].esds;
+  const cfg={codec:track.codec,sampleRate:track.audio.sample_rate,numberOfChannels:track.audio.channel_count};
+  const desc=esds?.esd.descs[0]?.descs[0]?.data;if(desc)cfg.description=desc;
+  try{dec.configure(cfg)}catch(e){fail=e}
+  mp4.setExtractionOptions(track.id,null,{nbSamples:500});mp4.start()};
+ mp4.onSamples=(id,u,samples)=>{queue.push(...samples)};
+ try{
+  let pos=0;
+  while(pos<file.size&&!fail){
+   const buf=await file.slice(pos,pos+4194304).arrayBuffer();buf.fileStart=pos;
+   const next=mp4.appendBuffer(buf);
+   pos=next>pos?next:pos+buf.byteLength;
+   for(const s of queue){if(fail)break;dec.decode(new EncodedAudioChunk({type:'key',timestamp:s.cts*1e6/s.timescale,duration:s.duration*1e6/s.timescale,data:s.data}));while(dec.decodeQueueSize>100&&!fail)await new Promise(r=>setTimeout(r,4))}
+   if(queue.length)mp4.releaseUsedSamples(track.id,queue[queue.length-1].number+1);
+   queue.length=0;
+   status('Analisando o áudio',5+70*Math.min(1,pos/file.size))}
+  if(fail)throw fail;
+  mp4.flush();await dec.flush();
+ }finally{if(dec.state!=='closed')dec.close()}
+ if(!sum.length)throw 'sem áudio';
+ return Array.from(sum,(x,i)=>x?Math.sqrt(x/num[i]):0)}
+
+// Volume por segundo do áudio
+async function energy(){
+ try{return await energyLong()}catch(e){}
+ if(file.size>300e6||v.duration>1200)throw 'grande';
+ const buf=await file.arrayBuffer();status('Analisando o áudio',30);
+ const a=await new OfflineAudioContext(1,1,22050).decodeAudioData(buf);
+ const d=a.getChannelData(0),r=a.sampleRate,out=[];
+ for(let s=0;s<d.length;s+=r){let sum=0,n=0;for(let i=s;i<Math.min(s+r,d.length);i+=20){sum+=d[i]*d[i];n++}out.push(Math.sqrt(sum/n))}
+ return out}
+
+let used=[],cache;
+function pick(e,len){
+ const total=Math.floor(v.duration);if(total<=len)return[{s:0,e:v.duration}];
+ const avg=e.reduce((a,x)=>a+(x||0),0)/(e.length||1);
+ const c=[];for(let s=0;s+len<=total;s++){let m=0;for(let i=s;i<s+len;i++)m+=Math.max(0,(e[i]||0)-1.6*avg);c.push({s,m:m/len})}
+ c.sort((a,b)=>b.m-a.m);const got=[];
+ const free=c.filter(x=>used.every(u=>Math.abs(u-x.s)>=len));if(!free.length)used=[];
+ for(const x of free.length?free:c){if(got.length===8)break;if(got.every(g=>Math.abs(g.s-x.s)>=len))got.push(x)}
+ used.push(...got.map(g=>g.s));
+ // ajusta o início para a pausa mais próxima
+ return got.map(g=>{let s=g.s;for(let i=Math.max(0,g.s-2);i<=g.s+2&&i+len<=total;i++)if((e[i]??1)<(e[s]??1))s=i;return{s,e:s+len}})}
+
+$('go').onclick=async()=>{
+ if(busy)return;const c=+$('custom').value;const len=c>=5?Math.min(c,600):dur;
+ busy=true;$('go').disabled=true;$('clips').textContent='';const t0=performance.now();status('Lendo o arquivo',5);
+ let list,note='';
+ const tm=$('times').value.match(/(\d+:)?\d+:\d{2}/g);
+ if(tm){list=tm.map(t=>t.split(':').reduce((a,b)=>a*60+ +b,0)).filter(s=>s<v.duration).map(s=>({s,e:Math.min(s+len,v.duration)}))}
+ else try{const e=cache||(cache=await energy());status('Selecionando os melhores momentos',80);list=pick(e,len)}
+ catch(x){list=pick([],len);note=' Não foi possível analisar o áudio (para vídeos longos, use MP4 ou MOV com áudio AAC no Chrome); usei trechos em sequência, sem escolher os momentos.'}
+ if(list.length)$('clips').textContent='';
+ list.forEach(card);
+ // capa de cada clipe
+ for(let i=0;i<list.length;i++){try{v.pause();await new Promise(r=>{const t=setTimeout(r,4000);v.onseeked=()=>{clearTimeout(t);r()};v.currentTime=list[i].s+1});v.onseeked=null;const c=document.createElement('canvas');c.width=480;c.height=270;const k=Math.max(480/v.videoWidth,270/v.videoHeight),w=v.videoWidth*k,h=v.videoHeight*k;c.getContext('2d').drawImage(v,(480-w)/2,(270-h)/2,w,h);$('clips').children[i].prepend(c)}catch(e){}}
+ status('Cortes prontos para exportar.'+note,100);
+ $('time').textContent='Análise em '+((performance.now()-t0)/1000).toFixed(1)+' s';
+ busy=false;$('go').disabled=false};
+
+function card(cl,i){
+ const a=document.createElement('article');
+ a.innerHTML='<b></b><textarea rows="2" placeholder="Deixe vazio para legenda automática. Depois você pode corrigir aqui."></textarea><div class="row"><button>Ver trecho</button><button>Exportar clipe</button></div><div></div>';
+ a.querySelector('b').textContent='Clipe '+(i+1)+': '+clock(cl.s)+' a '+clock(cl.e);
+ const[see,exp]=a.querySelectorAll('button'),out=a.lastChild;
+ see.onclick=()=>{if(busy)return;v.currentTime=cl.s;v.play();v.ontimeupdate=()=>{if(v.currentTime>=cl.e){v.pause();v.ontimeupdate=null}};v.scrollIntoView({block:'center'})};
+ exp.onclick=()=>render(cl,a.querySelector('textarea').value.trim(),out,i);
+ $('clips').append(a)}
+
+let asr;
+async function listen(cl,out){
+ out.textContent='Ouvindo o clipe. Deixe a tela aberta.';
+ await new Promise(r=>{v.onseeked=r;v.currentTime=cl.s});v.onseeked=null;
+ node.disconnect();node.connect(dest);
+ const r=new MediaRecorder(dest.stream),parts=[];r.ondataavailable=e=>parts.push(e.data);
+ const stopped=new Promise(ok=>r.onstop=ok);await v.play();r.start();
+ await new Promise(ok=>{const t=setInterval(()=>{if(v.currentTime>=cl.e||v.ended){clearInterval(t);ok()}},100)});
+ v.pause();r.stop();await stopped;
+ const c=new AudioContext({sampleRate:16000}),a=await c.decodeAudioData(await new Blob(parts).arrayBuffer());c.close();
+ out.textContent='Escrevendo a legenda. Na primeira vez baixa o modelo e demora.';
+ if(!asr){const{pipeline}=await import('https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1');
+  asr=await pipeline('automatic-speech-recognition','onnx-community/whisper-base_timestamped',{dtype:'q8'})}
+ const res=await asr(a.getChannelData(0),{return_timestamps:'word',chunk_length_s:30,stride_length_s:5,language:'portuguese',task:'transcribe'});
+ return res.chunks.filter(x=>x.text.trim()).map(x=>({t:x.text.trim(),a:x.timestamp[0],b:x.timestamp[1]??x.timestamp[0]+.5}))}
+
+async function render(cl,text,out,i){
+ if(busy)return;
+ if(!window.MediaRecorder){out.textContent='Este navegador não grava vídeo. Abra no Chrome.';return}
+ busy=true;$('go').disabled=true;v.ontimeupdate=null;v.pause();
+ let rec,raf;
+ try{
+  if(!ac){ac=new AudioContext();node=ac.createMediaElementSource(v);node.connect(ac.destination);dest=ac.createMediaStreamDestination()}
+  await ac.resume();
+  const box=out.parentNode.querySelector('textarea');
+  if(!text&&capStyle!=='off'){cl.w=await listen(cl,out);text=box.value=cl.w.map(x=>x.t).join(' ')}
+  const vw=v.videoWidth,vh=v.videoHeight,ar=fmt[0]/fmt[1];
+  let sw=Math.min(vw,vh*ar),sh=sw/ar;
+  const k=Math.min(1,1920/Math.max(sw,sh)),cv=document.createElement('canvas');
+  cv.width=Math.round(sw*k/2)*2;cv.height=Math.round(sh*k/2)*2;
+  const g=cv.getContext('2d');out.textContent='';out.append(cv);
+  await new Promise(r=>{v.onseeked=r;v.currentTime=cl.s});v.onseeked=null;
+  node.disconnect();node.connect(dest);
+  const stream=cv.captureStream(30);dest.stream.getAudioTracks().forEach(t=>stream.addTrack(t));
+  const type=['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp9,opus','video/webm'].find(t=>MediaRecorder.isTypeSupported(t));
+  rec=new MediaRecorder(stream,{mimeType:type,videoBitsPerSecond:8e6});
+  const parts=[];rec.ondataavailable=e=>parts.push(e.data);
+  const words=text&&capStyle!=='off'?text.split(/\s+/):[],times=cl.w&&cl.w.length===words.length?cl.w:null,groups=[];for(let w=0;w<words.length;w+=4)groups.push(words.slice(w,w+4).join(' '));
+  const len=cl.e-cl.s;
+  const done=new Promise((res,rej)=>{rec.onstop=res;rec.onerror=rej});
+  await v.play();rec.start(1000);
+  const draw=()=>{
+   const p=Math.min(1,(v.currentTime-cl.s)/len),z=1+.06*(Math.floor(p*len/5)%2),w=sw/z,h=sh/z;
+   g.drawImage(v,(vw-w)/2,(vh-h)/2,w,h,0,0,cv.width,cv.height);
+   if(words.length){if(!times)caption(g,cv,words,p);
+    else{const t=v.currentTime-cl.s;let n=-1;while(n+1<times.length&&times[n+1].a<=t)n++;
+     if(n>=0&&t<times[n].b+1)caption(g,cv,words,(n+.5)/words.length)}}
+   status('Renderizando. Deixe esta tela aberta.',p*99);$('time').textContent='Decorrido '+clock(p*len)+' · restam cerca de '+clock((1-p)*len);
+   if(p>=1||v.ended){v.pause();rec.stop()}else raf=requestAnimationFrame(draw)};
+  draw();await done;
+  const blob=new Blob(parts,{type}),ext=type.includes('mp4')?'mp4':'webm',name='clip-'+(i+1)+'.'+ext;
+  const pv=document.createElement('video');pv.controls=true;pv.playsInline=true;pv.src=URL.createObjectURL(blob);
+  const b=document.createElement('button');b.textContent='Baixar '+ext.toUpperCase();
+  const msg=document.createElement('p');msg.textContent=cv.width+' × '+cv.height;
+  b.onclick=async()=>{if(!dl){const l=document.createElement('a');l.href=pv.src;l.download=name;l.click();return}
+   try{await dl.save({filename:name,data:blob})}catch(e){msg.textContent='Não foi salvo: '+(e.message||'download recusado')}};
+  out.textContent='';out.append(pv,b,msg);status('Clipe pronto!',100);$('time').textContent=''
+ }catch(e){if(rec&&rec.state!=='inactive')rec.stop();cancelAnimationFrame(raf);v.pause();out.textContent='A exportação falhou: '+(e.message||'erro do navegador')+'. Tente um vídeo MP4.';status('Falhou',null)}
+ if(node){node.disconnect();node.connect(ac.destination)}
+ busy=false;$('go').disabled=false}
+</script></body></html>
